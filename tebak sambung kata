@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TERMINAL: KAMUS SAMBUNG KATA</title>
+    <!-- Google Fonts: Roboto Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050a10;
+            --surface-color: #0d151e;
+            --accent-color: #00f2ff;
+            --accent-dim: #008c95;
+            --text-color: #e0e6ed;
+            --text-muted: #576b81;
+            --border-color: #1a2a3a;
+            --glow: 0 0 10px rgba(0, 242, 255, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* Subtle Scanline Effect */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            position: relative;
+        }
+
+        .esc-hint {
+            position: absolute;
+            top: -30px;
+            right: 0;
+            font-size: 12px;
+            color: #ffd700;
+            text-transform: uppercase;
+        }
+
+        .terminal-panel {
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            padding: 30px;
+            position: relative;
+        }
+
+        .terminal-panel::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--accent-color);
+            box-shadow: var(--glow);
+        }
+
+        .header {
+            margin-bottom: 30px;
+        }
+
+        .live-feed {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+        }
+
+        .live-feed::before {
+            content: "";
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: #ef4444;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        /* Input Grid */
+        .input-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .input-field-wrapper {
+            position: relative;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-color);
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-field-wrapper::before,
+        .input-field-wrapper::after {
+            content: "[";
+            color: var(--accent-color);
+            font-size: 20px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .input-field-wrapper::after {
+            content: "]";
+            margin-right: 0;
+            margin-left: 10px;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            font-family: 'Roboto Mono', monospace;
+            font-size: 14px;
+            width: 100%;
+            outline: none;
+            text-transform: uppercase;
+        }
+
+        input::placeholder {
+            color: var(--text-muted);
+        }
+
+        /* Lower Row Grid */
+        .lower-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .option-field {
+            display: flex;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+        }
+
+        .radio-dot {
+            width: 8px;
+            height: 8px;
+            border: 1px solid var(--accent-color);
+            border-radius: 50%;
+            margin-right: 12px;
+            position: relative;
+        }
+
+        .radio-dot.active::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 4px;
+            height: 4px;
+            background: var(--accent-color);
+            border-radius: 50%;
+        }
+
+        /* Output Section */
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 1px dashed var(--text-muted);
+            padding-bottom: 10px;
+        }
+
+        .output-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .count-badge {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            padding: 2px 10px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 4px;
+        }
+
+        .results-area {
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .result-placeholder {
+            font-size: 48px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .scan-text {
+            font-size: 14px;
+            color: var(--text-muted);
+            letter-spacing: 2px;
+        }
+
+        .result-list {
+            width: 100%;
+            max-height: 300px;
+            overflow-y: auto;
+            list-style: none;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            padding: 10px 0;
+            display: none;
+            /* Shown when results exist */
+        }
+
+        .result-item {
+            background: rgba(0, 242, 255, 0.05);
+            border-left: 2px solid var(--accent-dim);
+            padding: 8px 12px;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .result-item:hover {
+            background: rgba(0, 242, 255, 0.1);
+            border-left-color: var(--accent-color);
+            transform: translateX(4px);
+        }
+
+        /* Scrollbar styling */
+        .result-list::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .result-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .result-list::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+        }
+
+        .result-list::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-dim);
+        }
+
+        .btn-reset {
+            background: transparent;
+            border: 1px solid var(--accent-dim);
+            color: var(--accent-color);
+            padding: 5px 15px;
+            font-family: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .btn-reset:hover {
+            background: rgba(0, 242, 255, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <div class="esc-hint">PRESS [ESC] TO CLEAR INPUT</div>
+
+        <div class="terminal-panel">
+            <div class="header">
+                <div class="live-feed">LIVE FEED ACTIVE</div>
+
+                <div class="input-grid">
+                    <div class="input-field-wrapper">
+                        <input type="text" id="startChar" placeholder="HURUF AWAL" maxlength="1">
+                    </div>
+                    <div class="input-field-wrapper">
+                        <input type="text" id="endChar" placeholder="AKHIRAN (OPT)" maxlength="1">
+                    </div>
+                </div>
+
+                <div class="lower-grid">
+                    <div class="option-field">
+                        <div class="radio-dot active"></div>
+                        <input type="text" id="charRange" placeholder="[ A - Z ]" disabled>
+                    </div>
+                    <div class="option-field">
+                        <div class="radio-dot"></div>
+                        <input type="number" id="minLen" placeholder="[ MIN_LEN ]">
+                    </div>
+                    <div class="option-field">
+                        <div class="radio-dot"></div>
+                        <input type="number" id="maxLen" placeholder="[ MAX_LEN ]">
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-output">
+                <div class="output-header">
+                    <div class="output-title">>> DATA_OUTPUT</div>
+                    <div class="count-badge" id="countBadge">0</div>
+                </div>
+
+                <div class="results-area">
+                    <div id="initialState">
+                        <div class="result-placeholder">[ _ ]</div>
+                        <div class="scan-text">TYPE TO INITIATE SCAN...</div>
+                    </div>
+
+                    <ul class="result-list" id="resultList"></ul>
+                </div>
+            </div>
+
+            <button class="btn-reset" onclick="resetApp()">SYSTEM RESET</button>
+        </div>
+    </div>
+
+    <script>
+        // Database Kata (Representative Sample)
+        const wordDatabase = [
+            "anak", "ayam", "anjing", "aku", "ada", "api", "air", "awan", "asal", "atas", "apa", "adik", "akal", "adab", "adat", "adil", "agak", "agen", "agung", "ahli", "ajak", "ajar", "ajal", "akan", "akar", "alas", "alat", "album", "alun", "alur", "amat", "amil", "amin", "amir", "anda", "aneh", "angan", "angka", "anjur", "antri", "anut", "anyar", "apik", "apit", "arah", "arak", "arang", "area", "aren", "arih", "arik", "arsip", "arus", "asah", "asal", "asam", "asap", "asin", "asing", "asli", "asuh", "asup", "atap", "atur", "aula", "aura", "aurat", "aus", "awak", "awal", "awam", "awas", "awet", "ayah", "ayak", "ayam", "ayan", "ayat", "ayu", "ayun", "azas",
+            "baca", "badak", "bagus", "bahagia", "baik", "baja", "baju", "bakti", "balon", "bantu", "bara", "baru", "basa", "batas", "bawa", "bayar", "bebas", "beda", "bekas", "beli", "benar", "besi", "betul", "biar", "biasa", "biaya", "bibir", "bicara", "biji", "bikin", "bila", "bina", "biro", "bisa", "bisik", "bisnis", "bobot", "bocor", "bodoh", "bola", "boleh", "bom", "boneka", "boros", "bosan", "buah", "buang", "buat", "bubar", "budaya", "budi", "buka", "bukti", "buku", "bulan", "bulat", "bumbu", "bunga", "bunyi", "buru", "burung", "busa", "busuk", "buta", "butuh", "buyar",
+            "cabang", "cacing", "cadang", "cahaya", "cair", "cakap", "calon", "camar", "campur", "canda", "candi", "cantik", "capai", "cara", "cari", "catat", "catur", "cek", "celaka", "celana", "celah", "cemar", "cemas", "cepat", "cerah", "cerdik", "cerita", "cermat", "cermin", "cerna", "cetak", "ciri", "cita", "coba", "cocok", "contoh", "corak", "cuaca", "cuci", "cucu", "cukup", "cuma", "curang", "curi", "curiga",
+            "dada", "daerah", "daftar", "dagang", "daging", "dagu", "dahulu", "daki", "dalam", "dalih", "damai", "dan", "dana", "danau", "dapat", "dapur", "darah", "darat", "dari", "daring", "dasar", "dasi", "datang", "datar", "daun", "daya", "debat", "debu", "dekat", "delapan", "demam", "demi", "depan", "deras", "derita", "desa", "desak", "detak", "detik", "dewa", "dewasa", "dia", "diam", "didik", "dinding", "dingin", "dini", "diri", "doa", "dolar", "dompet", "donat", "dorong", "dosa", "dua", "duduk", "duga", "duit", "duka", "dulu", "dunia", "dupa", "duri", "dusta", "dusun", "duta",
+            "eceran", "edar", "edisi", "edukasi", "efek", "efektif", "efisien", "ego", "eja", "ejek", "ekonomi", "ekor", "ekspor", "ekstra", "elak", "elang", "elok", "elus", "emas", "embargo", "embun", "emisi", "emosi", "empat", "empu", "empuk", "enak", "enam", "encer", "endap", "endus", "energi", "enggan", "engkau", "entah", "enteng", "enyah", "erat", "eropa", "erosi", "erti", "esa", "esensi", "esok", "etik", "etika", "evaluasi", "evolusi",
+            "fajar", "faktor", "fakta", "famili", "fana", "fantasi", "fardu", "farmasi", "fase", "fasih", "fatal", "fauna", "favorit", "feri", "festival", "figur", "fiksi", "film", "filter", "final", "finis", "fisik", "fisika", "fitnah", "fitrah", "flora", "flu", "fobia", "fokus", "formal", "format", "formula", "forum", "fosil", "foto", "fungsi", "fusi",
+            "gabung", "gadai", "gading", "gadis", "gaduh", "gagah", "gagal", "gagas", "gaib", "gairah", "gajah", "gaji", "gala", "galak", "galang", "gali", "galur", "gambar", "gambus", "gampang", "ganas", "ganda", "ganti", "gapai", "gapura", "garam", "garansi", "garap", "gardu", "garis", "garpu", "garuda", "gas", "gasing", "gaul", "gaun", "gawai", "gawang", "gejala", "gelar", "gelas", "gelora", "gemar", "gemas", "gembira", "gempa", "genetik", "gerak", "geram", "gerbang", "gereja", "gesek", "getar", "giat", "gigih", "gila", "giling", "ginjal", "girang", "gitar", "global", "goda", "goreng", "gosip", "goyang", "grafis", "gratis", "gubernur", "gugat", "gula", "gulai", "guling", "gulung", "guna", "gunung", "guru", "gurun",
+            "habis", "habitat", "hadiah", "hadir", "hafal", "hajat", "hak", "hakim", "hal", "halaman", "halang", "halte", "halus", "hama", "hamba", "hambat", "hamil", "hampir", "hancur", "handal", "hangat", "hangus", "hantu", "hanya", "hanyut", "hapus", "harap", "harga", "hari", "hasil", "hasrat", "hati", "haus", "hawa", "hayat", "hebat", "hektar", "hela", "helm", "hemat", "hendak", "hening", "henti", "heran", "hewan", "hibur", "hidung", "hidup", "hijau", "hilang", "hilir", "himpun", "hina", "hindar", "hingga", "hiruk", "hirup", "hisap", "hitam", "hitung", "hiu", "hormat", "hotel", "hujan", "hukum", "hulu", "humor", "huni", "huruf", "hutan", "hutang",
+            "ia", "ibadah", "ibarat", "iblis", "ibu", "idaman", "ideal", "ideologi", "idola", "ijazah", "ijin", "ikan", "ikat", "iklan", "iklim", "ikhlas", "ikhtiar", "ikut", "ilah", "ilmu", "ilusi", "iman", "impresi", "impor", "imun", "indah", "indeks", "indra", "induk", "industri", "infeksi", "inflasi", "info", "ingat", "ingin", "ingkar", "ini", "injil", "insaf", "insan", "instan", "insting", "inti", "intip", "intuisi", "invasi", "ipar", "irama", "iri", "iring", "iris", "irit", "ironi", "isi", "istana", "istilah", "istirahat", "istri", "isu", "isyarat", "itik", "itu", "iuran", "izin",
+            "jabat", "jadwal", "jaga", "jagat", "jagung", "jahat", "jahit", "jail", "jajan", "jajar", "jala", "jalan", "jalin", "jalur", "jam", "jamah", "jamak", "jamin", "jamur", "janda", "jangan", "jangka", "jangkar", "janji", "janin", "jantan", "jarak", "jarang", "jari", "jaring", "jarum", "jasa", "jasad", "jatah", "jati", "jatuh", "jauh", "jawab", "jawa", "jaya", "jeda", "jejak", "jelajah", "jelas", "jelata", "jemari", "jembatan", "jemput", "jemu", "jemur", "jenaka", "jendela", "jenis", "jenius", "jenjang", "jepit", "jera", "jeram", "jerat", "jerit", "jernih", "jeruk", "jika", "jilat", "jilid", "jimat", "jinak", "jingga", "jiwa", "jodoh", "joget", "jual", "juang", "juara", "jubah", "judi", "judul", "juga", "jujur", "jumlah", "jumpa", "jurnal", "jurus", "justru", "juta",
+            "kabar", "kabel", "kabinet", "kabur", "kaca", "kacamata", "kacang", "kacau", "kadar", "kader", "kado", "kafe", "kagum", "kail", "kain", "kaisar", "kait", "kajian", "kakak", "kakek", "kaki", "kaku", "kala", "kalah", "kalau", "kaldu", "kali", "kalian", "kalimat", "kalung", "kamar", "kamera", "kami", "kamis", "kamu", "kamus", "kanal", "kanan", "kancil", "kancing", "kangen", "kankung", "kantong", "kantor", "kanvas", "kaos", "kapak", "kapal", "kapas", "kapten", "kapur", "karakter", "karang", "karantina", "karat", "karbon", "karcis", "kardus", "karena", "karet", "kargo", "karir", "karma", "karunia", "karya", "karyawan", "kasar", "kasih", "kasir", "kasta", "kasur", "kasus", "kata", "katak", "katalog", "kategori", "katolik", "katun", "kau", "kaum", "kawah", "kawal", "kawan", "kawasan", "kawat", "kawin", "kaya", "kayu", "keadaan", "keadilan", "keamanan", "kebal", "kebun", "kecap", "kecepatan", "kecil", "kecuali", "kedai", "kedua", "kejadian", "kejam", "kejar", "keju", "kekal", "kekuat", "keluarga", "keluhan", "kemarin", "kembali", "kemiskinan", "kenal", "kencing", "kendaraan", "kental", "kentang", "kenyataan", "kepala", "percaya", "keputusan", "kerajaan", "keranjang", "keras", "kertas", "kereta", "kerja", "kesehatan", "kesempatan", "kesulitan", "ketika", "ketua", "khusus", "kiamat", "kibar", "kikir", "kilas", "kilo", "kimia", "kinerja", "kipas", "kira", "kiri", "kirim", "kisah", "kisi", "kita", "kitab", "klaim", "klasik", "klik", "klien", "klinik", "klub", "koalisi", "koboi", "kocok", "kode", "koin", "kokoh", "kolam", "koleksi", "kolom", "koloni", "koma", "komando", "komedi", "komentar", "komersial", "komisi", "komite", "kompak", "kompetisi", "kompilasi", "kompleks", "komponen", "komputer", "komunikasi", "komunitas", "konsep", "kondisi", "konflik", "kongres", "konkrit", "konser", "konsist", "konstanta", "kontak", "konten", "kontes", "kontrak", "kontrol", "konversi", "kopi", "koran", "korban", "korek", "koreksi", "korupsi", "kosong", "kota", "kotak", "kotor", "kredit", "kriminal", "kripik", "krisis", "kriteria", "kritik", "kritis", "kualitas", "kuantitas", "kuasa", "kuat", "kubu", "kucing", "kuda", "kue", "kuliah", "kulit", "kulkas", "kultur", "kumur", "kumpul", "kuna", "kunci", "kuning", "kuno", "kupon", "kurang", "kursi", "kursus", "kurus", "karya", "kusta", "kutub", "kutukan",
+            "laba", "label", "labu", "lada", "ladang", "lagu", "lahap", "lahar", "lahir", "lain", "laju", "laki", "lakon", "laku", "lalai", "lalap", "lalu", "lama", "lambang", "lambat", "lampu", "lamun", "landak", "landasan", "langit", "langka", "langkah", "langsung", "lanjut", "lantai", "lantang", "lapang", "lapar", "lapis", "laporan", "larang", "laras", "lari", "laris", "larut", "las", "latih", "laut", "lawan", "lawak", "layang", "layanan", "layar", "layu", "lazim", "lebar", "lebat", "lebih", "lebur", "ledakan", "lega", "legenda", "leher", "lekas", "lekat", "lele", "lemah", "lemak", "lemari", "lembab", "lembar", "lembu", "lembur", "lempar", "lendir", "lengah", "lengan", "lengkap", "lengket", "lensa", "lentera", "lepas", "lereng", "les", "lesu", "letak", "lewat", "liar", "liat", "libas", "libat", "liburan", "licik", "licin", "lidah", "lidi", "liga", "lihat", "liur", "lilin", "lima", "limbah", "limit", "limpa", "lincah", "lindung", "link", "lintas", "lipat", "liput", "lirik", "lisensi", "listrik", "loba", "logam", "logat", "logika", "logis", "lokal", "lokasi", "loket", "lolos", "lomba", "lompat", "loncat", "longgar", "lontar", "lorong", "lotre", "luar", "luas", "lubang", "lucu", "ludah", "luhur", "luka", "lukis", "lulus", "lumas", "lumayan", "lumpur", "lumut", "lunak", "lunas", "lupa", "lurah", "lurus", "lutut", "luwes",
+            "maaf", "mabuk", "macam", "macan", "madu", "magang", "magis", "magnet", "mahal", "mahasiswa", "mahkota", "mahir", "main", "majalah", "majelis", "maju", "makam", "makan", "makelar", "makin", "maklum", "makna", "makmur", "maksimal", "maksud", "malaikat", "malam", "malang", "malas", "maling", "malu", "mama", "mamalia", "mampu", "mana", "manajer", "manfaat", "mangga", "manggis", "manis", "manja", "manjur", "mantan", "mantap", "mantra", "manusia", "mapan", "marah", "margasatwa", "mari", "markas", "martabat", "masa", "masak", "masalah", "masam", "masif", "masih", "masinis", "masjid", "maskapai", "masker", "maskot", "masuk", "masyarakat", "mata", "matahari", "matang", "materi", "mati", "mau", "mawar", "maya", "mayat", "mebel", "medali", "medan", "media", "medis", "meditasi", "megah", "mekanik", "mekar", "melati", "melayu", "melesat", "memang", "menang", "menarik", "mencapai", "mencari", "mencoba", "mendalam", "mendapat", "mendengar", "menerima", "mengajar", "mengalami", "mengambil", "mengapa", "mengatur", "mengenal", "mengerti", "mengetahui", "mengikuti", "mengirim", "mengisi", "mengubah", "menikah", "menilai", "meningkat", "menjamin", "menjual", "menolak", "menonton", "menulis", "menunggu", "menurut", "menunjukkan", "menurun", "menutup", "menyanyi", "merah", "merasa", "mereka", "mesin", "meski", "mesti", "metode", "mewah", "mewakili", "migrasi", "mikro", "milik", "militan", "miliarder", "mimpi", "minggu", "minimal", "minimum", "minta", "minum", "minuman", "minyak", "mirip", "miring", "misal", "miskin", "misi", "misteri", "mitos", "mitra", "mobil", "modern", "modul", "mohon", "momen", "momentum", "monitor", "monolog", "monopoli", "moral", "motif", "motivasi", "motor", "muara", "muat", "muda", "mudah", "mudik", "mufakat", "mujur", "muka", "mukjizat", "mulai", "mulia", "mulut", "mungkin", "mungil", "muntah", "muncul", "mundur", "murni", "murid", "murka", "murung", "museum", "musik", "musim", "musnah", "mustahil", "musuh", "mutlak", "mutu",
+            "nadi", "nafas", "naga", "nahkoda", "naik", "najis", "nakal", "nalar", "naluri", "nama", "nampak", "namun", "nangka", "nanti", "napas", "napi", "narasi", "narkoba", "nasabah", "nasi", "nasib", "nasihat", "nasional", "naskah", "natal", "navigasi", "negara", "negatif", "negeri", "negosiasi", "nelayan", "nenek", "neraka", "neraca", "netral", "ngeri", "ngilu", "ngopi", "niaga", "niat", "nikah", "nikmat", "nilai", "nilam", "nilon", "nira", "nirmala", "nirwana", "nisan", "niscaya", "nista", "nobel", "noda", "nominal", "nomor", "norma", "normal", "nostalgia", "nota", "notaris", "novel", "nuansa", "nuklir", "numpang", "nusa", "nusantara", "nutrisi",
+            "obat", "objek", "objektif", "obor", "obral", "obrol", "obsesi", "ocehan", "odol", "ofensif", "official", "ogah", "oknum", "oksigen", "oktober", "olah", "olahraga", "oleh", "oles", "oli", "olok", "ombak", "onak", "ongkos", "operasi", "opini", "opium", "opor", "opsi", "optik", "optimal", "optimis", "orang", "orbit", "order", "organ", "organisasi", "organisme", "orientasi", "orisinal", "orkestra", "ornamen", "orok", "otomatis", "otonomi", "otot", "oval", "oven", "over", "ozon",
+            "pacar", "pacu", "pada", "padam", "padan", "padang", "padat", "padu", "pagar", "pagi", "pagoda", "pagu", "paha", "pahala", "paham", "pahat", "pahit", "pahlawan", "pajak", "pajang", "pakai", "pakar", "paksa", "pakta", "paku", "pula", "palang", "paling", "palsu", "palu", "paman", "pamer", "pamit", "panah", "panas", "pancing", "pancur", "pandai", "pandang", "pandu", "panel", "panen", "pangan", "pangeran", "panggang", "panggil", "panggul", "panggung", "pangkat", "pangku", "panglima", "pangsa", "panitia", "panjang", "panjar", "panjat", "panji", "pantai", "pantang", "pantas", "pantau", "panti", "pantul", "pantun", "papan", "papar", "parade", "parah", "parak", "parang", "paras", "parfum", "pari", "parit", "pariwara", "parkir", "parlemen", "parodi", "paroki", "paru", "paruh", "parut", "pasak", "pasal", "pasang", "pasar", "pasca", "pasien", "pasif", "pasir", "pasti", "pasukan", "patah", "patokan", "patroli", "patron", "patuh", "patung", "patut", "paus", "paut", "pawai", "pawang", "payah", "payau", "payung", "pebisnis", "pecah", "pecat", "pedagang", "pedal", "pedas", "pedati", "pedoman", "peduli", "pegang", "pegawai", "pejabat", "peka", "pekan", "pekat", "pekerti", "pekik", "pelabuhan", "pelajar", "pelaksana", "pelana", "pelanggan", "pelangi", "pelatih", "pelayanan", "pelayaran", "pelbagai", "pelopor", "peluang", "peluh", "peluk", "peluru", "pemain", "pembangunan", "pembantu", "pembayaran", "pemerintah", "pemimpin", "pemilihan", "pemilik", "pemikiran", "pemuda", "penampilan", "pendapatan", "pendidikan", "penduduk", "penelitian", "penerbangan", "pengajaran", "pengalaman", "pengetahuan", "penggunaan", "penghargaan", "peningkatan", "penjual", "penjelasan", "penjara", "penonton", "penting", "penulis", "penyakit", "penyanyi", "penyebab", "penyedia", "perahu", "perak", "peralatan", "peran", "perang", "perasaan", "peraturan", "perawatan", "perayaan", "perbedaan", "perbaikan", "percaya", "percobaan", "perdagangan", "perdana", "perempuan", "perencanaan", "perhatian", "perhiasan", "peristiwa", "perjalanan", "perjanjian", "perkara", "perkembangan", "perlahan", "perlu", "perusahaan", "pesan", "pesawat", "pesta", "peta", "petani", "petang", "peti", "petir", "petugas", "piagam", "piala", "picu", "pidana", "pidato", "pihak", "pijak", "pijar", "pijat", "pikat", "pikir", "pikiran", "piknik", "pilah", "pilar", "pilem", "pilih", "pilihan", "pilot", "pimpin", "pimpinan", "pinang", "pinjam", "pintar", "pintu", "pipa", "pipi", "pipih", "piramida", "pirang", "piranti", "piring", "pisah", "pisang", "pisau", "pistol", "pita", "piutang", "pribadi", "psikologi", "puas", "puasa", "publik", "pucat", "pucuk", "pudar", "pugar", "puji", "pujian", "pujangga", "pukat", "pukul", "pulang", "pulau", "pulih", "pulpen", "pulsa", "puluh", "puncak", "punggung", "pungut", "punya", "pupuk", "pupus", "pura", "purba", "purnama", "pusar", "pusat", "pusing", "pustaka", "putaran", "putera", "puteri", "putih", "putra", "putri", "putus", "puyeng",
+            "qari", "qasar", "quran",
+            "raba", "rabu", "racun", "radang", "radar", "raden", "radikal", "radio", "radius", "raga", "ragam", "ragu", "rahang", "rahasia", "rahim", "raja", "rajawali", "rajin", "rajut", "raket", "raksasa", "rakyat", "ramah", "ramai", "ramalan", "rambu", "rambut", "rampas", "rampok", "ramuan", "ranjang", "ranjau", "rantai", "rantau", "ranting", "rapat", "rapi", "rapuh", "rasa", "rasial", "rasul", "rata", "ratu", "ratus", "ratusan", "raut", "rawa", "rawan", "rawat", "raya", "rayap", "rayu", "reaksi", "reaktor", "realisasi", "realita", "rebana", "rebus", "rebut", "reda", "redaksi", "redup", "referensi", "refleksi", "reformasi", "regu", "rejeki", "reka", "rekaman", "rekan", "rekayasa", "rekening", "rekomendasi", "rekor", "rekreasi", "rekrut", "rektor", "relasi", "relatif", "relawan", "relevan", "reli", "remaja", "rembulan", "rempah", "remuk", "rencana", "rendah", "rendam", "rendang", "renovasi", "rentang", "reparasi", "replika", "republik", "reputasi", "resensi", "resep", "resepsi", "reservasi", "resesi", "residen", "resiko", "resmi", "resolusi", "respon", "restoran", "restu", "resume", "retak", "reuni", "revolusi", "rezim", "ria", "riang", "riwayat", "ribu", "ribuan", "rimba", "rinci", "rindu", "ringan", "ringkas", "rintangan", "rintis", "risalah", "riset", "risiko", "ritme", "ritual", "riwayan", "roboh", "robot", "roda", "rohani", "roket", "rokok", "roma", "roman", "rombongan", "rompi", "ronda", "rongga", "rontok", "rotan", "roti", "royalti", "ruang", "ruas", "rubah", "rugi", "ruh", "rujuk", "rukun", "rumah", "rumayan", "rumit", "rumor", "rumpun", "rumput", "rumus", "runcing", "rundung", "runtuh", "rupa", "rupiah", "rusa", "rusak", "rusuh", "rutanya", "rutin",
+            "saat", "sabar", "sabda", "sabuk", "sabun", "sabung", "sabut", "sadar", "sadis", "safari", "sagu", "sahabat", "sahaja", "saham", "tahan", "sahih", "sahur", "sahut", "saing", "sains", "saja", "sajian", "sajak", "sakit", "saksama", "saksi", "sakral", "saku", "sakura", "salah", "salak", "salam", "salat", "saldo", "saleh", "salin", "salinan", "salju", "saluran", "salut", "sama", "samar", "sambal", "sambar", "sambil", "sambung", "sambut", "sampah", "sampai", "sampan", "sampul", "samurai", "sana", "sanak", "sandang", "sandar", "sandi", "sandiwara", "sangat", "sangga", "sanggul", "sanggup", "sangka", "sangkal", "sangkar", "sangkut", "sanjung", "sanksi", "santai", "santan", "santap", "santun", "sapu", "sapa", "sapi", "saraf", "saran", "sarana", "sarang", "sarapan", "sarat", "sari", "saring", "sarjana", "sarung", "sasar", "sasaran", "sastra", "satu", "satuan", "satwa", "saudara", "saudagar", "saus", "sawi", "sayang", "sayap", "sayat", "sayur", "sebab", "sebagai", "sebelum", "sebuah", "sebut", "secara", "sedang", "sedikit", "sedih", "segala", "segera", "seimbang", "sejarah", "sejak", "sejumlah", "sekarang", "sekitar", "sekolah", "sekretaris", "sektor", "selama", "selamat", "selanjutnya", "selatan", "selat", "selesai", "seluruh", "semangat", "semakin", "sementara", "sempat", "sempurna", "semula", "semua", "senang", "sendiri", "seni", "senjata", "senyum", "seolah", "seorang", "sepatu", "seperti", "sepuluh", "serangan", "sering", "serta", "serupa", "sesuai", "sesuatu", "setiap", "setuju", "siang", "siapa", "sidang", "sihat", "sikap", "silakan", "simbol", "simpan", "sinar", "singapura", "singkat", "sisa", "sisi", "sisir", "sistem", "siswa", "situasi", "skala", "soal", "sosial", "spesial", "staf", "standar", "stasiun", "status", "strategi", "struktur", "studi", "suami", "suara", "suasana", "suatu", "subjek", "subsidi", "suci", "sudah", "sudut", "suka", "sukses", "suku", "sulit", "sultan", "sumatera", "sumber", "sumbangan", "sungai", "sungguh", "supaya", "surat", "suruh", "surya", "susah", "susu", "susun", "syarat", "syukur",
+            "taat", "tabah", "tabrak", "tabung", "tabur", "tadah", "tadi", "tagar", "tagih", "tahan", "tahap", "tahapan", "tahu", "tahun", "tahunan", "tajam", "tajuk", "takabur", "takar", "takhta", "takluk", "taksir", "takut", "talenta", "tali", "taman", "tamat", "tambah", "tambahan", "tambal", "tambang", "tampak", "tampal", "tampar", "tampil", "tampung", "tamu", "tanah", "tanak", "tanam", "tanaman", "tanda", "tandang", "tandas", "tanding", "tanduk", "tangan", "tangga", "tangguh", "tanggung", "tangis", "tangkai", "tangkap", "tangkis", "tangsi", "tani", "tanjung", "tanpa", "tanya", "tapak", "tapal", "tapis", "tara", "taraf", "tarah", "tarian", "tarik", "tarikan", "tarif", "tarikh", "taring", "taruhan", "tas", "tata", "tatap", "tauhid", "taut", "tawa", "tawan", "tawar", "teater", "tebal", "tebak", "tebang", "tebar", "tebas", "tebing", "tebu", "teduh", "tegah", "tegak", "tegal", "tegang", "tegap", "tegar", "tegas", "tegel", "teguh", "teh", "tekad", "tekan", "tekanan", "tekat", "teknik", "teknologi", "tekstur", "tekun", "telaah", "teladan", "telaga", "telan", "telanjang", "telantar", "telat", "telaten", "teliti", "telor", "teluk", "telur", "telusur", "tema", "teman", "tembaga", "tembak", "tembakau", "tembus", "tempa", "tempat", "tempel", "tempo", "tempuh", "temu", "temuan", "tenaga", "tenang", "tendang", "tengah", "tenggara", "tenggelam", "tengok", "tenis", "tensi", "tentang", "tentara", "tentu", "tenun", "teori", "tepat", "tepi", "tepis", "tepuk", "tepung", "terang", "terapan", "terbang", "terbit", "terbuka", "terdahulu", "terhadap", "terima", "terjang", "terjun", "terkait", "terkenal", "terlalu", "terlambat", "terlebih", "terlibat", "termasuk", "ternyata", "teropong", "tertawa", "tertentu", "terus", "tetangga", "tetap", "tetapi", "tetes", "tiada", "tiang", "tiap", "tiba", "tidak", "tidur", "tiga", "tikam", "tikar", "tiket", "tikungan", "tikus", "tilang", "timah", "timbal", "timbang", "timbul", "timbun", "timur", "tindak", "tindas", "tinggal", "tinggi", "tingkat", "tinja", "tinjau", "tinta", "tipis", "tipu", "tirai", "tiram", "tiris", "tiru", "tirus", "tisu", "titian", "titik", "titipan", "tiup", "tobat", "todong", "toga", "togel", "toilet", "tokek", "toko", "tokoh", "tolak", "toleransi", "tolong", "tomat", "tombak", "tombol", "tongkat", "tonjol", "tonton", "topeng", "topi", "topik", "total", "tradisi", "tragedi", "traktir", "transaksi", "transfer", "transformasi", "transmigrasi", "transportasi", "trauma", "tren", "tri", "trisula", "trompet", "tropis", "trotoar", "tua", "tuah", "tuai", "tuak", "tuan", "tuang", "tubuh", "tuding", "tudung", "tugas", "tugu", "tuhan", "tuju", "tujuan", "tujuh", "tukang", "tukar", "tulang", "tular", "tulis", "tulisan", "tulus", "tumbuh", "tumpah", "tumpukan", "tuna", "tunai", "tunas", "tunda", "tunduk", "tunggal", "tunggu", "tungku", "tunjuk", "turun", "turut", "tusuk", "tutup", "tuyul",
+            "uap", "ubah", "ucap", "ucapan", "udang", "udara", "uji", "ujian", "ujung", "ukir", "ukur", "ukuran", "ulah", "ular", "ulas", "ulasan", "ulat", "ulet", "umat", "umpama", "umpan", "umum", "umur", "undang", "undangan", "unduh", "undur", "unggah", "unggas", "unggul", "ungkap", "ungkapan", "ungu", "unit", "universal", "universitas", "untuk", "upacara", "upah", "upaya", "upeti", "uraian", "urat", "urban", "urea", "urus", "urusan", "urut", "urutan", "usaha", "usai", "usap", "usia", "usik", "usul", "usulan", "usung", "usus", "usut", "utama", "utara", "utuh", "utus", "utusan",
+            "vaksin", "vaksinasi", "vakum", "valid", "validasi", "valuta", "vampir", "varia", "variabel", "variasi", "varietas", "vas", "vektor", "ventilasi", "verifikasi", "versi", "vertikal", "veteran", "vidio", "vihara", "vila", "virus", "visi", "visual", "visualisasi", "vital", "vitamin", "vokal", "vokasi", "voltase", "volume", "vonis", "voucher", "vulkanik",
+            "wabah", "wadah", "waduk", "wafat", "wahana", "wahyu", "waisak", "wajah", "wajan", "wajar", "wajib", "wakaf", "wakil", "waktu", "walaupun", "wali", "walikota", "wanita", "waras", "warga", "waris", "warisan", "warkat", "warna", "warni", "warta", "wartawan", "warung", "wasangka", "wasiat", "wasit", "waspada", "wassalam", "wastafel", "waswas", "watak", "wawancara", "wawasan", "wayang", "wenang", "wira", "wiraswasta", "wisata", "wisuda", "wujud", "wortel",
+            "xenon", "xerografi", "xilofon",
+            "ya", "yahudi", "yaitu", "yakin", "yakni", "yang", "yatim", "yayasan", "yoga", "yoghurt", "yojana", "yunani", "yunior", "yurisdiksi",
+            "zakat", "zalim", "zaman", "zamrud", "zat", "ziarah", "zikir", "zina", "zink", "zona", "zuhud", "zuhur"
+        ];
+
+        const startInput = document.getElementById('startChar');
+        const endInput = document.getElementById('endChar');
+        const minLenInput = document.getElementById('minLen');
+        const maxLenInput = document.getElementById('maxLen');
+        const countBadge = document.getElementById('countBadge');
+        const resultList = document.getElementById('resultList');
+        const initialState = document.getElementById('initialState');
+
+        // Event Listeners for Live Scan
+        [startInput, endInput, minLenInput, maxLenInput].forEach(input => {
+            input.addEventListener('input', () => {
+                input.value = input.value.toLowerCase();
+                performScan();
+            });
+        });
+
+        // Global key listener for ESC
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                resetApp();
+            }
+        });
+
+        function performScan() {
+            const startVal = startInput.value.trim();
+            const endVal = endInput.value.trim();
+            const minLen = parseInt(minLenInput.value) || 0;
+            const maxLen = parseInt(maxLenInput.value) || 99;
+
+            // Update radio dots (visual only logic)
+            updateDots(startVal, endVal, minLen, maxLen);
+
+            if (!startVal && !endVal && minLen === 0 && maxLen === 99) {
+                showInitialState();
+                return;
+            }
+
+            // Filter Logic
+            const filteredResults = wordDatabase.filter(word => {
+                const matchStart = startVal ? word.startsWith(startVal) : true;
+                const matchEnd = endVal ? word.endsWith(endVal) : true;
+                const matchMin = word.length >= minLen;
+                const matchMax = word.length <= maxLen;
+                return matchStart && matchEnd && matchMin && matchMax;
+            });
+
+            // Sort and limit
+            const finalResults = filteredResults.sort().slice(0, 200);
+
+            // Update UI
+            renderResults(finalResults, filteredResults.length);
+        }
+
+        function renderResults(results, totalCount) {
+            initialState.style.display = 'none';
+            resultList.style.display = 'grid';
+            resultList.innerHTML = '';
+            countBadge.textContent = totalCount;
+
+            if (results.length === 0) {
+                resultList.innerHTML = '<li style="grid-column: 1/-1; text-align: center; color: var(--text-muted); font-style: italic;">NO MATCHING DATA FOUND</li>';
+                return;
+            }
+
+            results.forEach(word => {
+                const li = document.createElement('li');
+                li.className = 'result-item';
+                li.textContent = word;
+                resultList.appendChild(li);
+            });
+        }
+
+        function showInitialState() {
+            initialState.style.display = 'block';
+            resultList.style.display = 'none';
+            countBadge.textContent = '0';
+        }
+
+        function updateDots(s, e, min, max) {
+            const dots = document.querySelectorAll('.radio-dot');
+            dots[0].classList.toggle('active', !!s || !!e);
+            dots[1].classList.toggle('active', min > 0);
+            dots[2].classList.toggle('active', max < 99);
+        }
+
+        function resetApp() {
+            [startInput, endInput, minLenInput, maxLenInput].forEach(i => i.value = '');
+            showInitialState();
+            updateDots('', '', 0, 99);
+        }
+
+        // Initial call
+        showInitialState();
+    </script>
+</body>
+
+</html>
